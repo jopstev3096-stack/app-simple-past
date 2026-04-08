@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Enseñar para aprender: Enséñale a la IA</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #f3f4f6; }
+        .chat-container { height: calc(100vh - 200px); }
+        .message-user { background-color: #3b82f6; color: white; align-self: flex-end; border-radius: 1.5rem 1.5rem 0 1.5rem; }
+        .message-ai { background-color: white; color: #1f2937; align-self: flex-start; border-radius: 1.5rem 1.5rem 1.5rem 0; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+        .skeptic-mode { border: 2px solid #ef4444; background-color: #fef2f2; }
+        .loader { border-top-color: #3498db; animation: spinner 1.5s linear infinite; }
+        @keyframes spinner { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body class="bg-slate-50">
+
+    <div id="welcome-screen" class="min-h-screen flex items-center justify-center p-4">
+        <div class="max-w-md w-full bg-white rounded-2xl shadow-xl p-8 text-center">
+            <div class="mb-6">
+                <div class="bg-blue-100 w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <i class="fas fa-chalkboard-teacher text-3xl text-blue-600"></i>
+                </div>
+                <h1 class="text-2xl font-bold text-gray-800">Enseñar para aprender</h1>
+                <p class="text-gray-500 mt-2">Refuerza tus conocimientos enseñando a una IA.</p>
+            </div>
+            
+            <div class="bg-blue-50 border-l-4 border-blue-500 p-4 mb-6 text-left">
+                <p class="text-sm text-blue-700 font-semibold">Tema a enseñar:</p>
+                <p class="text-lg text-blue-900 font-bold italic">Simple Past Tense</p>
+            </div>
+
+            <div class="space-y-4">
+                <div class="text-left">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Tu nombre como Profesor/a:</label>
+                    <input type="text" id="user-name" placeholder="Ej. Alex Martínez" class="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-blue-500 outline-none transition">
+                </div>
+                <button onclick="startApp()" id="start-btn" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-lg transition transform hover:scale-105 shadow-lg">
+                    Empezar a Enseñar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="chat-screen" class="hidden min-h-screen flex flex-col">
+        <header class="bg-white shadow-sm p-4 sticky top-0 z-10">
+            <div class="max-w-4xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div>
+                    <h2 class="font-bold text-gray-800 text-lg">Simple Past Tense</h2>
+                    <p class="text-sm text-gray-500">Profesor/a: <span id="display-name" class="font-semibold text-blue-600"></span></p>
+                </div>
+                
+                <div class="flex flex-wrap gap-2 items-center">
+                    <label class="relative inline-flex items-center cursor-pointer">
+                        <input type="checkbox" id="skeptic-toggle" class="sr-only peer">
+                        <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-red-500"></div>
+                        <span class="ml-2 text-xs font-bold text-gray-700">MODO ESCÉPTICO</span>
+                    </label>
+                    
+                    <button onclick="downloadReport()" class="bg-gray-800 hover:bg-black text-white text-xs px-3 py-2 rounded-md transition flex items-center gap-2">
+                        <i class="fas fa-download"></i> Reporte
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <div class="bg-white border-b px-4 py-2">
+            <div class="max-w-4xl mx-auto flex gap-2 overflow-x-auto pb-1">
+                <button onclick="triggerIAAction('evaluate')" class="whitespace-nowrap bg-purple-50 text-purple-700 border border-purple-200 px-3 py-1.5 rounded-full text-xs font-semibold hover:bg-purple-100 transition">
+                    ✨ Evaluar mi última explicación
+                </button>
+                <button onclick="triggerIAAction('question')" class="whitespace-nowrap bg-amber-50 text-amber-700 border border-amber-200 px-3 py-1.5 rounded-full text-xs font-semibold hover:bg-amber-100 transition">
+                    ✨ Generar pregunta de evaluación
+                </button>
+            </div>
+        </div>
+
+        <main class="flex-grow overflow-y-auto p-4 space-y-4 max-w-4xl mx-auto w-full chat-container" id="chat-messages">
+            </main>
+
+        <footer class="bg-white p-4 border-t">
+            <div class="max-w-4xl mx-auto">
+                <form id="chat-form" class="flex gap-2">
+                    <input type="text" id="user-input" autocomplete="off" placeholder="Explícale a tu alumno..." class="flex-grow px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none">
+                    <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white p-3 rounded-xl transition shadow-md w-12 flex items-center justify-center">
+                        <i class="fas fa-paper-plane"></i>
+                    </button>
+                </form>
+            </div>
+        </footer>
+    </div>
+
+    <script>
+        let userName = "";
+        let chatHistory = [];
+        let turnCounter = 0;
+        let pedagogicalStrategies = ["Mapa mental verbal", "Chequeo de comprensión", "Reformulación", "Autoevaluación"];
+        let glossaries = [];
+
+        // Lógica de Inicio
+        function startApp() {
+            const nameInput = document.getElementById('user-name');
+            if (nameInput.value.trim() === "") {
+                alert("Por favor, ingresa tu nombre para continuar.");
+                return;
+            }
+            userName = nameInput.value;
+            document.getElementById('display-name').innerText = userName;
+            document.getElementById('welcome-screen').classList.add('hidden');
+            document.getElementById('chat-screen').classList.remove('hidden');
+            
+            initialGreeting();
+        }
+
+        function initialGreeting() {
+            const greeting = `¡Hola ${userName}! Estoy muy emocionado de aprender sobre el **Simple Past Tense**. Es un tema que siempre me ha causado curiosidad. ¿Por dónde empezamos? ¿Qué es lo primero que debo saber?`;
+            appendMessage('ai', greeting);
+        }
+
+        // Lógica de Chat
+        const chatForm = document.getElementById('chat-form');
+        chatForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const input = document.getElementById('user-input');
+            const message = input.value.trim();
+            if (!message) return;
+
+            appendMessage('user', message);
+            input.value = "";
+            turnCounter++;
+            
+            processAIResponse(message);
+        });
+
+        function appendMessage(role, text) {
+            const container = document.getElementById('chat-messages');
+            const div = document.createElement('div');
+            div.className = `max-w-[80%] p-4 ${role === 'user' ? 'message-user ml-auto' : 'message-ai mr-auto'}`;
+            
+            // Reemplazar saltos de línea y formatear negritas básicas
+            let formattedText = text.replace(/\n/g, '<br>').replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+            
+            div.innerHTML = `
+                <p class="text-xs font-bold mb-1 opacity-70">${role === 'user' ? userName : 'Alumno IA'}</p>
+                <div class="text-sm leading-relaxed">${formattedText}</div>
+            `;
+            container.appendChild(div);
+            container.scrollTop = container.scrollHeight;
+            chatHistory.push({ role, text, timestamp: new Date().toLocaleTimeString() });
+        }
+
+        async function processAIResponse(userMsg) {
+            // Loader simulado
+            const loaderId = 'loader-' + Date.now();
+            const container = document.getElementById('chat-messages');
+            const loaderDiv = document.createElement('div');
+            loaderDiv.id = loaderId;
+            loaderDiv.className = "message-ai mr-auto p-4 flex items-center space-x-2";
+            loaderDiv.innerHTML = `<div class="loader ease-linear rounded-full border-2 border-t-2 border-gray-200 h-4 w-4"></div> <span class="text-xs italic text-gray-400">Pensando...</span>`;
+            container.appendChild(loaderDiv);
+            container.scrollTop = container.scrollHeight;
+
+            // Simulación de lógica de IA basada en el Prompt Sistémico
+            // Nota: En una app real aquí se llamaría a la API de Gemini. 
+            // Para este prototipo autocontenido, simularemos respuestas inteligentes basadas en el rol.
+            
+            setTimeout(() => {
+                document.getElementById(loaderId).remove();
+                let response = generateHeuristicResponse(userMsg);
+                appendMessage('ai', response);
+            }, 1500);
+        }
+
+        function generateHeuristicResponse(msg) {
+            const isSkeptic = document.getElementById('skeptic-toggle').checked;
+            
+            if (turnCounter >= 10) {
+                return `¡Increíble! Creo que he aprendido mucho. Déjame ver si entendí bien (Teach-back): El **Simple Past** se usa para acciones terminadas... ¿Es correcto? Y para cerrar, ¿podrías hacerme 5 preguntas de repaso?`;
+            }
+
+            if (turnCounter % 3 === 0) {
+                return `¡Espera, ${userName}! Antes de seguir, ¿podrías resumirme en 3 puntos clave (Desafío Flash) lo que hemos visto hasta ahora? Me ayuda a no perderme.`;
+            }
+
+            if (isSkeptic) {
+                const skepticResponses = [
+                    "Pero, ¿qué evidencia hay de que eso siempre sea así?",
+                    "¿En qué casos específicos esto fallaría?",
+                    "Me suena confuso, ¿qué pasaría si trato de aplicar eso en el presente?",
+                    "¿Existe algún contraargumento o excepción a esa regla que mencionas?"
+                ];
+                return skepticResponses[Math.floor(Math.random() * skepticResponses.length)];
+            }
+
+            const normalResponses = [
+                "¿Podrías darme un ejemplo concreto de eso?",
+                "¿Qué error común crees que podría cometer un novato como yo aquí?",
+                "¿Podrías explicármelo como si yo tuviera 8 años? Para estar seguro de que capto la esencia.",
+                "Del 1 al 5, ¿qué tan bien crees que me lo has explicado? ¿Qué mejorarías?",
+                "¿Cómo se usa esto en una conversación de la vida diaria?"
+            ];
+            return normalResponses[Math.floor(Math.random() * normalResponses.length)];
+        }
+
+        function triggerIAAction(type) {
+            if (chatHistory.length < 2) return;
+            
+            let actionText = "";
+            if (type === 'evaluate') {
+                actionText = `[SISTEMA: Analizando tu última explicación...] Tu explicación fue clara, pero podrías haber usado un ejemplo de verbo irregular para fortalecer el punto. ¡Sigue así, ${userName}!`;
+            } else {
+                actionText = `[SISTEMA: Pregunta de Evaluación] Si ayer fui al cine, ¿cómo dirías 'Yo fui al cine' usando lo que me enseñaste del pasado simple?`;
+            }
+            appendMessage('ai', actionText);
+        }
+
+        // Generación de Reporte
+        function downloadReport() {
+            const date = new Date().toLocaleString();
+            let chatHtml = chatHistory.map(m => `
+                <div style="margin-bottom: 10px; padding: 10px; border-radius: 5px; background: ${m.role === 'user' ? '#e1effe' : '#f3f4f6'}">
+                    <strong>${m.role === 'user' ? userName : 'Alumno IA'}:</strong> <p>${m.text}</p>
+                    <small style="color: #666">${m.timestamp}</small>
+                </div>
+            `).join('');
+
+            const reportContent = `
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <title>Reporte de Aprendizaje - ${userName}</title>
+                <style>
+                    body { font-family: sans-serif; line-height: 1.6; color: #333; max-width: 800px; margin: 40px auto; padding: 20px; }
+                    h1 { color: #2563eb; border-bottom: 2px solid #2563eb; }
+                    .meta { background: #f8fafc; padding: 15px; border-radius: 8px; margin-bottom: 20px; }
+                    .strategy-tag { display: inline-block; background: #dcfce7; color: #166534; padding: 4px 10px; border-radius: 15px; font-size: 12px; margin: 2px; }
+                </style>
+            </head>
+            <body>
+                <h1>Reporte de Sesión: Enseñar para Aprender</h1>
+                <div class="meta">
+                    <p><strong>Profesor/a:</strong> ${userName}</p>
+                    <p><strong>Tema:</strong> Simple Past Tense</p>
+                    <p><strong>Fecha:</strong> ${date}</p>
+                </div>
+                
+                <h3>Checklist de Estrategias Pedagógicas Aplicadas:</h3>
+                <div>
+                    <span class="strategy-tag">Mapa mental</span>
+                    <span class="strategy-tag">Chequeo de comprensión</span>
+                    <span class="strategy-tag">Reformulación</span>
+                    <span class="strategy-tag">Autoevaluación</span>
+                </div>
+
+                <h3>Glosario y Conceptos Clave:</h3>
+                <ul>
+                    <li><strong>Regular Verbs:</strong> Verbos que terminan en -ed.</li>
+                    <li><strong>Irregular Verbs:</strong> Verbos que cambian su forma completamente.</li>
+                    <li><strong>Auxiliary "Did":</strong> Usado para preguntas y negaciones.</li>
+                </ul>
+
+                <h3>Historial de la Conversación:</h3>
+                ${chatHtml}
+            </body>
+            </html>`;
+
+            const blob = new Blob([reportContent], { type: 'text/html' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Reporte_Aprendizaje_${userName.replace(/\s/g, '_')}.html`;
+            document.body.appendChild(a);
+            a.click();
+            window.URL.revokeObjectURL(url);
+        }
+    </script>
+</body>
+</html>
